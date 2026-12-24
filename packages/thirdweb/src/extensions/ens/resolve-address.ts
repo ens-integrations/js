@@ -4,7 +4,6 @@ import type { ThirdwebClient } from "../../client/client.js";
 import { getContract } from "../../contract/contract.js";
 import { getAddress, isAddress } from "../../utils/address.js";
 import { toHex } from "../../utils/encoding/hex.js";
-import { followOffchainLookup } from "../../utils/ens/followOffchainLookup.js";
 import { namehash } from "../../utils/ens/namehash.js";
 import { packetToBytes } from "../../utils/ens/packetToBytes.js";
 import { withCache } from "../../utils/promise/withCache.js";
@@ -69,6 +68,9 @@ export async function resolveAddress(options: ResolveAddressOptions) {
         data,
         name: toHex(packetToBytes(name)),
       }).catch(async (error) => {
+        const { followOffchainLookup } = await import(
+          "../../utils/ens/followOffchainLookup.js"
+        );
         const response = await followOffchainLookup({ contract, error });
         return decodeResolveResult(response);
       });

@@ -3,7 +3,6 @@ import { ethereum } from "../../chains/chain-definitions/ethereum.js";
 import type { Chain } from "../../chains/types.js";
 import type { ThirdwebClient } from "../../client/client.js";
 import { getContract } from "../../contract/contract.js";
-import { followOffchainLookup } from "../../utils/ens/followOffchainLookup.js";
 import { withCache } from "../../utils/promise/withCache.js";
 import {
   decodeReverseResult,
@@ -54,6 +53,9 @@ export async function resolveName(
         coinType: 60n,
       })
         .catch(async (error) => {
+          const { followOffchainLookup } = await import(
+            "../../utils/ens/followOffchainLookup.js"
+          );
           const response = await followOffchainLookup({ contract, error });
           return decodeReverseResult(response);
         })
