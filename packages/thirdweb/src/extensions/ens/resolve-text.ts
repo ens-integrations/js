@@ -10,7 +10,10 @@ import {
   decodeTextResult,
   encodeText,
 } from "./__generated__/AddressResolver/read/text.js";
-import { resolve } from "./__generated__/UniversalResolver/read/resolve.js";
+import {
+  decodeResolveResult,
+  resolve,
+} from "./__generated__/UniversalResolver/read/resolve.js";
 import { UNIVERSAL_RESOLVER_ADDRESS } from "./constants.js";
 
 /**
@@ -55,18 +58,26 @@ export async function resolveText(options: ResolveTextOptions) {
         contract,
         data,
         name: toHex(packetToBytes(name)),
-      }).catch((e) => {
-        if (
-          typeof e === "object" &&
-          e !== null &&
-          "data" in e &&
-          typeof e.data === "string" &&
-          e.data.startsWith("0x77209fe8")
-        ) {
-          return ["0x"] as const;
-        }
-        throw e;
-      });
+      })
+        .catch(async (error) => {
+          const { followOffchainLookup } = await import(
+            "../../utils/ens/followOffchainLookup.js"
+          );
+          const response = await followOffchainLookup({ contract, error });
+          return decodeResolveResult(response);
+        })
+        .catch((e) => {
+          if (
+            typeof e === "object" &&
+            e !== null &&
+            "data" in e &&
+            typeof e.data === "string" &&
+            e.data.startsWith("0x77209fe8")
+          ) {
+            return ["0x"] as const;
+          }
+          throw e;
+        });
 
       if (result[0] === "0x") {
         return null;
