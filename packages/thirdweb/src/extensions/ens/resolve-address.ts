@@ -4,11 +4,15 @@ import type { ThirdwebClient } from "../../client/client.js";
 import { getContract } from "../../contract/contract.js";
 import { getAddress, isAddress } from "../../utils/address.js";
 import { toHex } from "../../utils/encoding/hex.js";
+import { followOffchainLookup } from "../../utils/ens/followOffchainLookup.js";
 import { namehash } from "../../utils/ens/namehash.js";
 import { packetToBytes } from "../../utils/ens/packetToBytes.js";
 import { withCache } from "../../utils/promise/withCache.js";
 import { encodeAddr } from "./__generated__/AddressResolver/read/addr.js";
-import { resolve } from "./__generated__/UniversalResolver/read/resolve.js";
+import {
+  decodeResolveResult,
+  resolve,
+} from "./__generated__/UniversalResolver/read/resolve.js";
 import { UNIVERSAL_RESOLVER_ADDRESS } from "./constants.js";
 
 /**
@@ -64,6 +68,9 @@ export async function resolveAddress(options: ResolveAddressOptions) {
         contract,
         data,
         name: toHex(packetToBytes(name)),
+      }).catch(async (error) => {
+        const response = await followOffchainLookup({ contract, error });
+        return decodeResolveResult(response);
       });
       const resolvedAddress = getAddress(`0x${result[0].slice(-40)}`);
 

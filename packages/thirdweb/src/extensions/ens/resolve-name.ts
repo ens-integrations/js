@@ -3,8 +3,12 @@ import { ethereum } from "../../chains/chain-definitions/ethereum.js";
 import type { Chain } from "../../chains/types.js";
 import type { ThirdwebClient } from "../../client/client.js";
 import { getContract } from "../../contract/contract.js";
+import { followOffchainLookup } from "../../utils/ens/followOffchainLookup.js";
 import { withCache } from "../../utils/promise/withCache.js";
-import { reverse } from "./__generated__/UniversalResolver/read/reverse.js";
+import {
+  decodeReverseResult,
+  reverse,
+} from "./__generated__/UniversalResolver/read/reverse.js";
 import { UNIVERSAL_RESOLVER_ADDRESS } from "./constants.js";
 
 /**
@@ -48,22 +52,27 @@ export async function resolveName(
         contract,
         reverseName: address as `0x${string}`,
         coinType: 60n,
-      }).catch((e) => {
-        // Re-throw verification errors so callers can detect data integrity issues
-        if (
-          typeof e === "object" &&
-          e !== null &&
-          "data" in e &&
-          typeof e.data === "string"
-        ) {
-          // ReverseAddressMismatch(string,bytes) = 0xef9c03ce
-          if (e.data.startsWith("0xef9c03ce")) {
-            throw e;
+      })
+        .catch(async (error) => {
+          const response = await followOffchainLookup({ contract, error });
+          return decodeReverseResult(response);
+        })
+        .catch((e) => {
+          // Re-throw verification errors so callers can detect data integrity issues
+          if (
+            typeof e === "object" &&
+            e !== null &&
+            "data" in e &&
+            typeof e.data === "string"
+          ) {
+            // ReverseAddressMismatch(string,bytes) = 0xef9c03ce
+            if (e.data.startsWith("0xef9c03ce")) {
+              throw e;
+            }
           }
-        }
-        // Swallow expected "no resolver" / "no name" errors
-        return [null] as const;
-      });
+          // Swallow expected "no resolver" / "no name" errors
+          return [null] as const;
+        });
 
       return name || null;
     },
