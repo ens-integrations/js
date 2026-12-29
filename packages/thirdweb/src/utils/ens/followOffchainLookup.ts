@@ -2,9 +2,12 @@ import { BaseError, createClient, custom, offchainLookup } from "viem";
 import type { ThirdwebContract } from "../../contract/contract.js";
 import { getRpcClient } from "../../rpc/rpc.js";
 import type { Hex } from "../encoding/hex.js";
+import { requestGateway } from "./requestGateway.js";
 
 // OffchainLookup(address,string[],bytes,bytes4,bytes)
 const OFFCHAIN_LOOKUP_SELECTOR = "0x556f1830";
+
+const DEFAULT_GATEWAY_TIMEOUT_MS = 10_000;
 
 function hasRevertData(error: unknown): error is { data: Hex } {
   return (
@@ -37,11 +40,19 @@ export async function followOffchainLookup(options: {
     chain: contract.chain,
     client: contract.client,
   });
+  const timeoutMs =
+    contract.client.config?.rpc?.fetch?.requestTimeoutMs ??
+    DEFAULT_GATEWAY_TIMEOUT_MS;
 
   try {
     return await offchainLookup(
-      // reverts are final, no need to retry them
-      createClient({ transport: custom({ request }, { retryCount: 0 }) }),
+      createClient({
+        ccipRead: {
+          request: (parameters) => requestGateway({ ...parameters, timeoutMs }),
+        },
+        // reverts are final, no need to retry them
+        transport: custom({ request }, { retryCount: 0 }),
+      }),
       { data: error.data, to: contract.address as Hex },
     );
   } catch (e) {
