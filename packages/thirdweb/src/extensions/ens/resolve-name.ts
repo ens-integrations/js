@@ -51,30 +51,32 @@ export async function resolveName(
         contract,
         reverseName: address as `0x${string}`,
         coinType: 60n,
-      })
-        .catch(async (error) => {
+      }).catch(async (e) => {
+        // Re-throw verification errors so callers can detect data integrity issues
+        if (
+          typeof e === "object" &&
+          e !== null &&
+          "data" in e &&
+          typeof e.data === "string"
+        ) {
+          // ReverseAddressMismatch(string,bytes) = 0xef9c03ce
+          if (e.data.startsWith("0xef9c03ce")) {
+            throw e;
+          }
+        }
+        try {
           const { followOffchainLookup } = await import(
             "../../utils/ens/followOffchainLookup.js"
           );
-          const response = await followOffchainLookup({ contract, error });
-          return decodeReverseResult(response);
-        })
-        .catch((e) => {
-          // Re-throw verification errors so callers can detect data integrity issues
-          if (
-            typeof e === "object" &&
-            e !== null &&
-            "data" in e &&
-            typeof e.data === "string"
-          ) {
-            // ReverseAddressMismatch(string,bytes) = 0xef9c03ce
-            if (e.data.startsWith("0xef9c03ce")) {
-              throw e;
-            }
-          }
-          // Swallow expected "no resolver" / "no name" errors
+          return decodeReverseResult(
+            await followOffchainLookup({ contract, error: e }),
+          );
+        } catch {
+          // Swallow expected "no resolver" / "no name" errors,
+          // and offchain names that can not be verified
           return [null] as const;
-        });
+        }
+      });
 
       return name || null;
     },
