@@ -1,6 +1,7 @@
 import { ethereum } from "../../chains/chain-definitions/ethereum.js";
 import type { Chain } from "../../chains/types.js";
 import type { ThirdwebClient } from "../../client/client.js";
+import { ZERO_ADDRESS } from "../../constants/addresses.js";
 import { getContract } from "../../contract/contract.js";
 import { getAddress, isAddress } from "../../utils/address.js";
 import { toHex } from "../../utils/encoding/hex.js";
@@ -63,6 +64,7 @@ export async function resolveAddress(options: ResolveAddressOptions) {
         client,
       });
       const data = encodeAddr({ name: namehash(name) });
+      let isOffchain = false;
       const result = await resolve({
         contract,
         data,
@@ -72,9 +74,15 @@ export async function resolveAddress(options: ResolveAddressOptions) {
           "../../utils/ens/followOffchainLookup.js"
         );
         const response = await followOffchainLookup({ contract, error });
+        isOffchain = true;
         return decodeResolveResult(response);
       });
       const resolvedAddress = getAddress(`0x${result[0].slice(-40)}`);
+
+      // Gateways can answer with the zero address for a name that does not exist
+      if (isOffchain && resolvedAddress === ZERO_ADDRESS) {
+        throw new Error(`No address found for ENS name: ${name}`);
+      }
 
       return resolvedAddress;
     },
